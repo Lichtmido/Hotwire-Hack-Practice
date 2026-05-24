@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hotwire Hack練習アプリ</title>
+    <style>
+        body {
+            background-color: #0d1117;
+            color: #58a6ff;
+            font-family: 'Courier New', Courier, monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        #game-container {
+            position: relative;
+            width: 800px;
+            height: 500px;
+            background-color: #12161a;
+            border: 2px solid #00ffaa33;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            padding: 40px;
+            box-sizing: border-box;
+        }
+
+        .node-column {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            height: 100%;
+            z-index: 10;
+        }
+
+        .node-box {
+            width: 180px;
+            height: 60px;
+            background-color: #1a1f26;
+            border: 2px solid #30363d;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 15px;
+            box-sizing: border-box;
+            position: relative;
+            transition: all 0.1s ease;
+        }
+
+        .node-box.active-out {
+            border-color: #00ffaa;
+            box-shadow: 0 0 12px #00ffaa55;
+            background-color: #1c2e28;
+        }
+
+        .node-box.active-in {
+            border-color: #58a6ff;
+            box-shadow: 0 0 12px #58a6ff55;
+            background-color: #17223b;
+        }
+
+        .node-box.status-correct {
+            border-color: #00ffaa88;
+        }
+
+        .node-label {
+            font-size: 12px;
+            font-weight: bold;
+            color: #8b949e;
+            letter-spacing: 1px;
+        }
+
+        .dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background-color: #30363d;
+        }
+
+        .output-column .dot {
+            background-color: #00ffaa;
+            box-shadow: 0 0 8px #00ffaa88;
+        }
+
+        .input-column .dot {
+            background-color: #444;
+            transition: background-color 0.1s;
+        }
+
+        .input-column .dot.targeted {
+            background-color: #58a6ff;
+            box-shadow: 0 0 8px #58a6ff88;
+        }
+
+        svg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 5;
+        }
+
+        .wire {
+            stroke: #00ffaa;
+            stroke-width: 4;
+            fill: none;
+            filter: drop-shadow(0px 0px 4px #00ffaa66);
+            transition: stroke 0.1s, stroke-width 0.1s;
+            display: none; /* 初期状態は非表示 */
+        }
+
+        .wire.active-wire {
+            stroke-width: 5;
+            filter: drop-shadow(0px 0px 6px #00ffaa88);
+        }
+
+        #ui-layer {
+            margin-top: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+
+        #status {
+            font-size: 32px;
+            font-weight: bold;
+            color: #00ffaa;
+            height: 40px;
+            text-shadow: 0 0 15px #00ffaa77;
+            letter-spacing: 2px;
+        }
+
+        .guide {
+            font-size: 13px;
+            color: #8b949e;
+            background: #161b22;
+            padding: 8px 16px;
+            border-radius: 4px;
+            border: 1px solid #30363d;
+            text-align: center;
+        }
+
+        button {
+            background-color: #21262d;
+            color: #c9d1d9;
+            border: 1px solid #30363d;
+            padding: 8px 16px;
+            font-size: 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-family: inherit;
+        }
+
+        button:hover {
+            background-color: #30363d;
+            border-color: #8b949e;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <svg id="svg-canvas">
+            <path id="wire-0" class="wire"></path>
+            <path id="wire-1" class="wire"></path>
+            <path id="wire-2" class="wire"></path>
+            <path id="wire-3" class="wire"></path>
+        </svg>
+
+        <div class="node-column output-column">
+            <div class="node-box" id="output-0"><span class="node-label">OUTPUT NODE</span><div class="dot"></div></div>
+            <div class="node-box" id="output-1"><span class="node-label">OUTPUT NODE</span><div class="dot"></div></div>
+            <div class="node-box" id="output-2"><span class="node-label">OUTPUT NODE</span><div class="dot"></div></div>
+            <div class="node-box" id="output-3"><span class="node-label">OUTPUT NODE</span><div class="dot"></div></div>
+        </div>
+
+        <div class="node-column input-column">
+            <div class="node-box" id="input-0"><div class="dot"></div><span class="node-label">INPUT NODE</span></div>
+            <div class="node-box" id="input-1"><div class="dot"></div><span class="node-label">INPUT NODE</span></div>
+            <div class="node-box" id="input-2"><div class="dot"></div><span class="node-label">INPUT NODE</span></div>
+            <div class="node-box" id="input-3"><div class="dot"></div><span class="node-label">INPUT NODE</span></div>
+        </div>
+    </div>
+
+    <div id="ui-layer">
+        <div id="status"></div>
+        <div class="guide">
+            <b>← → キー：</b>垂直方向を変更| 
+            <b>↑ ↓ キー：</b>水平方向を変更\<br>
+            <b>Enter：</b>\決定 | 
+            <b>Space/R：</b>リセット
+        </div>
+        <button id="retry-btn">リトライ</button>
+    </div>
+
+    <script>
+        const container = document.getElementById('game-container');
+        const statusText = document.getElementById('status');
+        const retryBtn = document.getElementById('retry-btn');
+
+        let audioCtx = null;
+
+        let answers = {};          // { leftId: rightId } 毎回の正解データ
+        let currentStatus = {};    // { leftId: boolean } 各ノードが現在正解状態かどうか
+        let wirePositions = {};    // { leftId: rightId } 各線の現在の右端の位置を記憶しておく
+        let wireVisited = {};      // { leftId: boolean } 一度でも選択・編集されたことがあるかを記録する
+        
+        let currentOutIndex = 0;
+        let isCleared = false;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        function playSuccessSound() {
+            initAudio();
+            const now = audioCtx.currentTime;
+            for (let i = 0; i < 4; i++) {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, now + i * 0.08);
+                
+                gain.gain.setValueAtTime(0.2, now + i * 0.08);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + i * 0.08 + 0.05);
+                
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now + i * 0.08);
+                osc.stop(now + i * 0.08 + 0.06);
+            }
+        }
+
+        function playFailSound() {
+            initAudio();
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(130, now);
+            
+            gain.gain.setValueAtTime(0.3, now);
+            gain.gain.linearRampToValueAtTime(0.01, now + 0.3);
+            
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.3);
+        }
+
+        function initGame() {
+            isCleared = false;
+            currentOutIndex = 0;
+            statusText.textContent = '';
+            
+            currentStatus = { 0: false, 1: false, 2: false, 3: false };
+            
+            wirePositions = { 0: 0, 1: 0, 2: 0, 3: 0 };
+
+            wireVisited = { 0: true, 1: false, 2: false, 3: false };
+
+            for (let i = 0; i < 4; i++) {
+                answers[i] = Math.floor(Math.random() * 4);
+            }
+
+            updateVisuals();
+        }
+
+        function getCenterCoords(element) {
+            const rect = element.getBoundingClientRect();
+            const containerRect = container.getBoundingClientRect();
+            return {
+                x: rect.left + rect.width / 2 - containerRect.left,
+                y: rect.top + rect.height / 2 - containerRect.top
+            };
+        }
+
+        function calculateCubicBezier(x1, y1, x2, y2) {
+            const controlOffset = Math.abs(x2 - x1) / 2;
+            return `M ${x1} ${y1} C ${x1 + controlOffset} ${y1}, ${x2 - controlOffset} ${y2}, ${x2} ${y2}`;
+        }
+
+        function updateVisuals() {
+            document.querySelectorAll('.node-box').forEach(el => {
+                el.classList.remove('active-out', 'active-in', 'status-correct');
+            });
+            document.querySelectorAll('.input-column .dot').forEach(el => el.classList.remove('targeted'));
+
+            for (let i = 0; i < 4; i++) {
+                if (currentStatus[i]) {
+                    document.getElementById(`output-${i}`).classList.add('status-correct');
+                }
+            }
+
+            const currentInIndex = wirePositions[currentOutIndex];
+
+            if (!isCleared) {
+                document.getElementById(`output-${currentOutIndex}`).classList.add('active-out');
+                document.getElementById(`input-${currentInIndex}`).classList.add('active-in');
+                document.querySelector(`#input-${currentInIndex} .dot`).classList.add('targeted');
+            }
+
+            for (let i = 0; i < 4; i++) {
+                const targetInIndex = wirePositions[i];
+                const outDot = document.querySelector(`#output-${i} .dot`);
+                const inDot = document.querySelector(`#input-${targetInIndex} .dot`);
+                
+                const start = getCenterCoords(outDot);
+                const end = getCenterCoords(inDot);
+
+                const path = document.getElementById(`wire-${i}`);
+                path.setAttribute('d', calculateCubicBezier(start.x, start.y, end.x, end.y));
+
+                path.className.baseVal = "wire";
+                if (i === currentOutIndex && !isCleared) {
+                    path.classList.add('active-wire');
+                }
+
+                if (wireVisited[i] && !isCleared) {
+                    path.style.display = 'block';
+                } else {
+                    path.style.display = 'none';
+                }
+            }
+        }
+
+        function checkClear() {
+            if (currentStatus[0] && currentStatus[1] && currentStatus[2] && currentStatus[3]) {
+                statusText.textContent = 'SUCCESS';
+                isCleared = true;
+                updateVisuals();
+            }
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (isCleared && e.key !== 'r' && e.key !== ' ') return;
+
+            switch (e.key) {
+                case 'ArrowLeft':
+                    currentOutIndex = (currentOutIndex - 1 + 4) % 4;
+                    wireVisited[currentOutIndex] = true;
+                    updateVisuals();
+                    e.preventDefault();
+                    break;
+                case 'ArrowRight':
+                    currentOutIndex = (currentOutIndex + 1) % 4;
+                    wireVisited[currentOutIndex] = true;
+                    updateVisuals();
+                    e.preventDefault();
+                    break;
+
+                case 'ArrowUp':
+                    wirePositions[currentOutIndex] = (wirePositions[currentOutIndex] - 1 + 4) % 4;
+                    updateVisuals();
+                    e.preventDefault();
+                    break;
+                case 'ArrowDown':
+                    wirePositions[currentOutIndex] = (wirePositions[currentOutIndex] + 1) % 4;
+                    updateVisuals();
+                    e.preventDefault();
+                    break;
+
+                case 'Enter':
+                    const currentInIndex = wirePositions[currentOutIndex];
+                    if (answers[currentOutIndex] === currentInIndex) {
+                        currentStatus[currentOutIndex] = true;
+                        playSuccessSound();
+                    } else {
+                        currentStatus[currentOutIndex] = false;
+                        playFailSound();
+                    }
+                    
+                    updateVisuals();
+                    checkClear();
+                    e.preventDefault();
+                    break;
+
+                case ' ':
+                case 'r':
+                case 'R':
+                    initGame();
+                    e.preventDefault();
+                    break;
+            }
+        });
+
+        retryBtn.addEventListener('click', initGame);
+        window.addEventListener('resize', updateVisuals);
+
+        initGame();
+    </script>
+</body>
+</html>
