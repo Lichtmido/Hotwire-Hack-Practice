@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hotwire Hack - Audio Practice</title>
+    <title>HotwireHack練習アプリ</title>
     <style>
         body {
             background-color: #0d1117;
@@ -17,6 +17,15 @@
             margin: 0;
             overflow: hidden;
             user-select: none;
+        }
+
+        #timer-display {
+            font-size: 24px;
+            font-weight: bold;
+            color: #ff7b72;
+            margin-bottom: 15px;
+            letter-spacing: 2px;
+            text-shadow: 0 0 10px #ff7b7255;
         }
 
         #game-container {
@@ -141,6 +150,17 @@
             letter-spacing: 2px;
         }
 
+        #status.fail-text {
+            color: #ff7b72;
+            text-shadow: 0 0 15px #ff7b7277;
+        }
+
+        #status.ready-text {
+            color: #58a6ff;
+            text-shadow: 0 0 15px #58a6ff77;
+            font-size: 24px;
+        }
+
         .guide {
             font-size: 13px;
             color: #8b949e;
@@ -170,6 +190,8 @@
 </head>
 <body>
 
+    <div id="timer-display">TIME: 30.0s</div>
+
     <div id="game-container">
         <svg id="svg-canvas">
             <path id="wire-0" class="wire"></path>
@@ -196,17 +218,19 @@
     <div id="ui-layer">
         <div id="status"></div>
         <div class="guide">
+            <b>Space：</b>ゲームを開始する<br>
             <b>← → キー：</b>垂直方向を変更
             <b>↑ ↓ キー：</b>水平方向を変更<br>
-            <b>Space/R：</b>リセット
+            <b>Rキー：</b>リセット
         </div>
-        <button id="retry-btn">リトライ</button>
+        <button id="retry-btn">START / RETRY</button>
     </div>
 
     <script>
         const container = document.getElementById('game-container');
         const statusText = document.getElementById('status');
         const retryBtn = document.getElementById('retry-btn');
+        const timerDisplay = document.getElementById('timer-display');
 
         let audioCtx = null;
 
@@ -217,6 +241,11 @@
         
         let currentOutIndex = 0;
         let isCleared = false;
+
+        let timeLeft = 30.0;
+        let timerInterval = null;
+        let isTimeUp = false;
+        let isGameStarted = false;
 
         function initAudio() {
             if (!audioCtx) {
@@ -263,8 +292,12 @@
 
         function initGame() {
             isCleared = false;
+            isTimeUp = false;
+            isGameStarted = false;
             currentOutIndex = 0;
-            statusText.textContent = '';
+            
+            statusText.textContent = 'PRESS SPACE TO START';
+            statusText.className = 'ready-text';
             
             currentStatus = { 0: false, 1: false, 2: false, 3: false };
             
@@ -272,15 +305,57 @@
 
             wireVisited = { 0: true, 1: false, 2: false, 3: false };
 
-            for (let i = 0; i < 4; i++) {
-                answers[i] = Math.floor(Math.random() * 4);
+            while (true) {
+                let tempAnswers = {};
+                let uniqueTargets = new Set();
+                
+                for (let i = 0; i < 4; i++) {
+                    const randTarget = Math.floor(Math.random() * 4);
+                    tempAnswers[i] = randTarget;
+                    uniqueTargets.add(randTarget);
+                }
+                
+                if (uniqueTargets.size > 1) {
+                    answers = tempAnswers;
+                    break;
+                }
             }
 
             for (let i = 0; i < 4; i++) {
                 document.getElementById(`wire-${i}`).style.display = 'block';
             }
 
+            clearInterval(timerInterval);
+            timeLeft = 30.0;
+            timerDisplay.textContent = `TIME: ${timeLeft.toFixed(1)}s`;
+
             updateVisuals();
+        }
+
+        function startGame() {
+            if (isGameStarted) return;
+            isGameStarted = true;
+            statusText.textContent = '';
+            statusText.className = '';
+
+            timerInterval = setInterval(() => {
+                if (isCleared || isTimeUp) {
+                    clearInterval(timerInterval);
+                    return;
+                }
+                timeLeft -= 0.1;
+                if (timeLeft <= 0) {
+                    timeLeft = 0;
+                    isTimeUp = true;
+                    statusText.textContent = 'FAILED';
+                    statusText.classList.add('fail-text');
+                    playFailSound();
+                    clearInterval(timerInterval);
+                    updateVisuals();
+                }
+                timerDisplay.textContent = `TIME: ${timeLeft.toFixed(1)}s`;
+            }, 100);
+
             triggerRealtimeCheck();
         }
 
@@ -312,7 +387,7 @@
 
             const currentInIndex = wirePositions[currentOutIndex];
 
-            if (!isCleared) {
+            if (!isCleared && !isTimeUp && isGameStarted) {
                 document.getElementById(`output-${currentOutIndex}`).classList.add('active-out');
                 document.getElementById(`input-${currentInIndex}`).classList.add('active-in');
                 document.querySelector(`#input-${currentInIndex} .dot`).classList.add('targeted');
@@ -330,11 +405,11 @@
                 path.setAttribute('d', calculateCubicBezier(start.x, start.y, end.x, end.y));
 
                 path.className.baseVal = "wire";
-                if (i === currentOutIndex && !isCleared) {
+                if (i === currentOutIndex && !isCleared && !isTimeUp && isGameStarted) {
                     path.classList.add('active-wire');
                 }
 
-                if (wireVisited[i] && !isCleared) {
+                if (wireVisited[i] && !isCleared && !isTimeUp && isGameStarted) {
                     path.style.display = 'block';
                 } else {
                     path.style.display = 'none';
@@ -343,7 +418,7 @@
         }
 
         function triggerRealtimeCheck() {
-            if (isCleared) return;
+            if (isCleared || isTimeUp || !isGameStarted) return;
             
             const currentInIndex = wirePositions[currentOutIndex];
             if (answers[currentOutIndex] === currentInIndex) {
@@ -362,12 +437,21 @@
             if (currentStatus[0] && currentStatus[1] && currentStatus[2] && currentStatus[3]) {
                 statusText.textContent = 'SUCCESS';
                 isCleared = true;
+                clearInterval(timerInterval);
                 updateVisuals();
             }
         }
 
         window.addEventListener('keydown', (e) => {
-            if (isCleared && e.key !== 'r' && e.key !== ' ') return;
+            if (!isGameStarted) {
+                if (e.key === ' ') {
+                    startGame();
+                    e.preventDefault();
+                }
+                return;
+            }
+
+            if ((isCleared || isTimeUp) && e.key !== 'r' && e.key !== ' ') return;
 
             switch (e.key) {
                 case 'ArrowLeft':
@@ -407,7 +491,14 @@
             }
         });
 
-        retryBtn.addEventListener('click', initGame);
+        retryBtn.addEventListener('click', () => {
+            if (!isGameStarted) {
+                startGame();
+            } else {
+                initGame();
+            }
+        });
+        
         window.addEventListener('resize', updateVisuals);
 
         initGame();
