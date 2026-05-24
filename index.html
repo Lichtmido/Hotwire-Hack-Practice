@@ -116,7 +116,7 @@
             fill: none;
             filter: drop-shadow(0px 0px 4px #00ffaa66);
             transition: stroke 0.1s, stroke-width 0.1s;
-            display: none; /* 初期状態は非表示 */
+            display: none;
         }
 
         .wire.active-wire {
@@ -197,8 +197,8 @@
         <div id="status"></div>
         <div class="guide">
             <b>← → キー：</b>垂直方向を変更| 
-            <b>↑ ↓ キー：</b>水平方向を変更\<br>
-            <b>Enter：</b>\決定 | 
+            <b>↑ ↓ キー：</b>水平方向を変更<br>
+            <b>Enter：</b>決定 | 
             <b>Space/R：</b>リセット
         </div>
         <button id="retry-btn">リトライ</button>
@@ -211,10 +211,10 @@
 
         let audioCtx = null;
 
-        let answers = {};          // { leftId: rightId } 毎回の正解データ
-        let currentStatus = {};    // { leftId: boolean } 各ノードが現在正解状態かどうか
-        let wirePositions = {};    // { leftId: rightId } 各線の現在の右端の位置を記憶しておく
-        let wireVisited = {};      // { leftId: boolean } 一度でも選択・編集されたことがあるかを記録する
+        let answers = {}; 
+        let currentStatus = {};
+        let wirePositions = {};
+        let wireVisited = {};
         
         let currentOutIndex = 0;
         let isCleared = false;
