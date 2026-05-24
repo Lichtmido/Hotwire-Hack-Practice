@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hotwire Hack練習アプリ</title>
+    <title>Hotwire Hack - Audio Practice</title>
     <style>
         body {
             background-color: #0d1117;
@@ -196,9 +196,8 @@
     <div id="ui-layer">
         <div id="status"></div>
         <div class="guide">
-            <b>← → キー：</b>垂直方向を変更| 
+            <b>← → キー：</b>垂直方向を変更
             <b>↑ ↓ キー：</b>水平方向を変更<br>
-            <b>Enter：</b>決定 | 
             <b>Space/R：</b>リセット
         </div>
         <button id="retry-btn">リトライ</button>
@@ -211,7 +210,7 @@
 
         let audioCtx = null;
 
-        let answers = {}; 
+        let answers = {};
         let currentStatus = {};
         let wirePositions = {};
         let wireVisited = {};
@@ -277,7 +276,12 @@
                 answers[i] = Math.floor(Math.random() * 4);
             }
 
+            for (let i = 0; i < 4; i++) {
+                document.getElementById(`wire-${i}`).style.display = 'block';
+            }
+
             updateVisuals();
+            triggerRealtimeCheck();
         }
 
         function getCenterCoords(element) {
@@ -338,6 +342,22 @@
             }
         }
 
+        function triggerRealtimeCheck() {
+            if (isCleared) return;
+            
+            const currentInIndex = wirePositions[currentOutIndex];
+            if (answers[currentOutIndex] === currentInIndex) {
+                currentStatus[currentOutIndex] = true;
+                playSuccessSound();
+            } else {
+                currentStatus[currentOutIndex] = false;
+                playFailSound();
+            }
+            
+            updateVisuals();
+            checkClear();
+        }
+
         function checkClear() {
             if (currentStatus[0] && currentStatus[1] && currentStatus[2] && currentStatus[3]) {
                 statusText.textContent = 'SUCCESS';
@@ -353,39 +373,28 @@
                 case 'ArrowLeft':
                     currentOutIndex = (currentOutIndex - 1 + 4) % 4;
                     wireVisited[currentOutIndex] = true;
-                    updateVisuals();
+                    triggerRealtimeCheck();
                     e.preventDefault();
                     break;
                 case 'ArrowRight':
                     currentOutIndex = (currentOutIndex + 1) % 4;
                     wireVisited[currentOutIndex] = true;
-                    updateVisuals();
+                    triggerRealtimeCheck();
                     e.preventDefault();
                     break;
 
                 case 'ArrowUp':
                     wirePositions[currentOutIndex] = (wirePositions[currentOutIndex] - 1 + 4) % 4;
-                    updateVisuals();
+                    triggerRealtimeCheck();
                     e.preventDefault();
                     break;
                 case 'ArrowDown':
                     wirePositions[currentOutIndex] = (wirePositions[currentOutIndex] + 1) % 4;
-                    updateVisuals();
+                    triggerRealtimeCheck();
                     e.preventDefault();
                     break;
 
                 case 'Enter':
-                    const currentInIndex = wirePositions[currentOutIndex];
-                    if (answers[currentOutIndex] === currentInIndex) {
-                        currentStatus[currentOutIndex] = true;
-                        playSuccessSound();
-                    } else {
-                        currentStatus[currentOutIndex] = false;
-                        playFailSound();
-                    }
-                    
-                    updateVisuals();
-                    checkClear();
                     e.preventDefault();
                     break;
 
